@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>windowwise — open or close, hour by hour</title>
+<link rel="icon" href="/static/logo.png" />
+<link rel="stylesheet" href="/static/styles.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="/static/logo.png" alt="windowwise logo" width="46" height="46" />
+    <div>
+      <h1>windowwise</h1>
+      <p>Open or close each window, hour by hour.</p>
+    </div>
+  </div>
+  <a class="gh" href="https://github.com/fuleinist/windowwise" rel="noopener">GitHub</a>
+</header>
+
+<main>
+  <section class="controls">
+    <label class="field">
+      <span>Postcode</span>
+      <input id="postcode" list="pc-list" value="2126" inputmode="numeric" autocomplete="off" />
+    </label>
+    <datalist id="pc-list"></datalist>
+    <button id="plan-btn" type="button">Build plan</button>
+    <button id="refresh-btn" type="button" class="ghost">Refresh data</button>
+    <button id="demo-btn" type="button" class="ghost">Smoke demo</button>
+    <span id="status" class="status" role="status"></span>
+  </section>
+
+  <section class="cards" id="summary" aria-live="polite">
+    <article class="card skeleton"></article>
+    <article class="card skeleton"></article>
+    <article class="card skeleton"></article>
+    <article class="card skeleton"></article>
+  </section>
+
+  <section class="panel" id="strip-panel">
+    <div class="panel-head">
+      <h2>24 hour plan</h2>
+      <div class="legend">
+        <span><i class="dot open"></i>Open</span>
+        <span><i class="dot purge"></i>Purge</span>
+        <span><i class="dot close"></i>Close</span>
+      </div>
+    </div>
+    <div id="strip" class="strip"></div>
+    <p id="advice" class="advice"></p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Indoor PM2.5</h2>
+      <select id="room-select" aria-label="Room"></select>
+    </div>
+    <div class="chart-wrap"><canvas id="pm-chart" height="220"></canvas></div>
+    <p class="hint">Solid line is the modelled indoor value. Dashed line is outdoor. Dotted line is the target.</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Indoor CO2</h2></div>
+    <div class="chart-wrap"><canvas id="co2-chart" height="180"></canvas></div>
+    <p class="hint">CO2 rises with occupancy and falls when air changes. Target is 1000 ppm.</p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Why each hour</h2></div>
+    <div class="table-wrap">
+      <table id="reasons">
+        <thead>
+          <tr><th>Hour</th><th>Action</th><th>Indoor PM2.5</th><th>Outdoor PM2.5</th><th>Indoor CO2</th><th>Reason</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Rooms</h2>
+      <button id="add-room" type="button" class="ghost small">Add room</button>
+    </div>
+    <div id="rooms" class="rooms"></div>
+  </section>
+
+  <section class="panel">
+    <details>
+      <summary>Assumptions</summary>
+      <div class="assumptions" id="assumptions"></div>
+      <p class="hint">Closed air change rate and room volume dominate the answer. Set them from your own measurements if you have them.</p>
+    </details>
+  </section>
+
+  <p class="notes" id="notes"></p>
+  <p class="hint" id="demo-flag" hidden>Showing a synthetic smoke episode. Press “Smoke demo” again to return to live data.</p>
+</main>
+
+<footer>
+  <p>Data: <a href="https://open-meteo.com/en/docs/air-quality-api" rel="noopener">Open-Meteo Air Quality</a> and
+  <a href="https://open-meteo.com/en/docs" rel="noopener">Open-Meteo Weather</a>. Free, no key.</p>
+  <p>Indoor values are modelled estimates, not sensor readings. No medical advice.</p>
+</footer>
+</body>
+</html>
