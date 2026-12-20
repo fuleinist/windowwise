@@ -6,7 +6,6 @@
 <title>windowwise — open or close, hour by hour</title>
 <link rel="icon" href="/static/logo.png" />
 <link rel="stylesheet" href="/static/styles.css" />
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -41,6 +40,54 @@
     <article class="card skeleton"></article>
   </section>
 
+  <section class="panel" id="coil-panel">
+    <div class="panel-head">
+      <h2>Coil smoke trade-off</h2>
+      <div class="coil-controls">
+        <label class="field">
+          <span>Coil starts</span>
+          <select id="coil-start" aria-label="Coil start hour">
+            <option value="18">18:00</option>
+            <option value="19">19:00</option>
+            <option value="20">20:00</option>
+            <option value="21">21:00</option>
+            <option value="22" selected>22:00</option>
+            <option value="23">23:00</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Burn for</span>
+          <select id="coil-hours" aria-label="Coil burn hours">
+            <option value="4">4 hours</option>
+            <option value="6">6 hours</option>
+            <option value="8" selected>8 hours</option>
+            <option value="10">10 hours</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <p id="coil-decision" class="coil-decision" aria-live="polite">Loading coil data…</p>
+    <div id="coil-stats" class="coil-stats"></div>
+    <div class="chart-wrap">
+      <div id="coil-chart" class="chart-svg" role="img" aria-label="Modelled indoor PM2.5 with a mosquito coil burning"></div>
+    </div>
+    <p class="hint">The two lines are the low and high emission cases. The shaded band is the burn window. The dashed line is the WHO 24-hour PM2.5 guideline.</p>
+    <details>
+      <summary>Hourly table for the same values</summary>
+      <div class="table-wrap">
+        <table id="coil-table">
+          <thead>
+            <tr><th>Time</th><th>Coil burning</th><th>Low case PM2.5</th><th>High case PM2.5</th><th>Bite index</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+    <h3 class="coil-alts-title">Ranked bite protection options</h3>
+    <div id="coil-alternatives" class="table-wrap"></div>
+    <p class="notes" id="coil-note"></p>
+  </section>
+
   <section class="panel" id="strip-panel">
     <div class="panel-head">
       <h2>24 hour plan</h2>
@@ -59,14 +106,18 @@
       <h2>Indoor PM2.5</h2>
       <select id="room-select" aria-label="Room"></select>
     </div>
-    <div class="chart-wrap"><canvas id="pm-chart" height="220"></canvas></div>
-    <p class="hint">Solid line is the modelled indoor value. Dashed line is outdoor. Dotted line is the target.</p>
+    <div class="chart-wrap">
+      <div id="pm-chart" class="chart-svg" role="img" aria-label="Modelled indoor and outdoor PM2.5 over the plan hours"></div>
+    </div>
+    <p class="hint">Solid green is the modelled indoor value. Dashed grey is outdoor. Dashed amber is the target.</p>
   </section>
 
   <section class="panel">
     <div class="panel-head"><h2>Indoor CO2</h2></div>
-    <div class="chart-wrap"><canvas id="co2-chart" height="180"></canvas></div>
-    <p class="hint">CO2 rises with occupancy and falls when air changes. Target is 1000 ppm.</p>
+    <div class="chart-wrap">
+      <div id="co2-chart" class="chart-svg" role="img" aria-label="Modelled indoor CO2 over the plan hours"></div>
+    </div>
+    <p class="hint">CO2 rises with occupancy and falls when air changes. Dashed amber is the target.</p>
   </section>
 
   <section class="panel">

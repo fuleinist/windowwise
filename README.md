@@ -5,7 +5,7 @@
 **An hourly open-or-close plan for every window in the house.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-25%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-45%20passed-brightgreen.svg)]()
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)]()
 
 Most people guess when to air a room. On a smoke day the guess is wrong, and the house fills with PM2.5. Sealed rooms also build up CO2 overnight. windowwise joins a free outdoor forecast with an indoor model. It answers one question for one room: open or close, and when.
@@ -17,6 +17,7 @@ Most people guess when to air a room. On a smoke day the guess is wrong, and the
 - **Optimised, not guessed.** A beam search over hourly actions picks the cheapest path. Cost comes from PM2.5 and CO2 above target, plus a penalty for flapping.
 - **Your building, your numbers.** Room volume, occupancy hours, air change rate, penetration and targets are all editable.
 - **Live or demo.** Live mode calls Open-Meteo. Demo mode replays a synthetic smoke episode, so the tool works on a clean-air day and in tests.
+- **Coil smoke trade-off calculator.** Burning a mosquito coil indoors is modelled hour by hour: peak PM2.5 against the WHO guideline, hours over target, a bite index, and ranked alternatives that protect against bites without smoke.
 - **Local first.** No account, no key, no tracking. Responses cache in SQLite for 30 minutes.
 
 ## Quick start
@@ -91,11 +92,18 @@ The planner scores each hour against two targets. Indoor PM2.5 above 25 µg/m³ 
 
 Assumptions come from AS 1668.2 ventilation guidance and published indoor aerosol work. They are assumptions, not measurements. The app says so on every screen.
 
+### Coil cost
+
+The coil calculator reuses the same closed-form PM2.5 balance with one extra term: a constant indoor emission. Liu et al. (2003) measured mosquito coil smoke at 51 to 117 mg/h and 75 to 137 cigarettes per coil, so the model runs a low and a high case over the burn window plus four decay hours. A simple 0-100 bite index combines temperature, humidity, wind and time of day, and ranked alternatives show what protects bites without smoke. Emission rates and the WHO 24-hour PM2.5 guideline of 15 µg/m³ are cited in the app.
+
 ## Data sources
 
 - [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api): PM2.5, PM10, NO2, O3, European AQI and grass pollen. Free, no key.
 - [Open-Meteo Weather API](https://open-meteo.com/en/docs): temperature, humidity, wind, rain and shortwave radiation. Free, no key.
 - Postcode table: curated, 58 Australian suburbs, in `data/postcodes.csv`.
+- Coil emission rates: Liu et al. (2003), *Environmental Health Perspectives* 111(12):1454-1460, [doi:10.1289/ehp.6286](https://doi.org/10.1289/ehp.6286).
+- PM2.5 guideline: [WHO global air quality guidelines (2021)](https://www.who.int/publications/i/item/9789240034228), 24-hour mean 15 µg/m³.
+- Bite protection options: [healthdirect, mosquito bites](https://healthdirect.gov.au/mosquito-bites).
 
 ## Limits
 
