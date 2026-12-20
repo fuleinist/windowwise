@@ -147,8 +147,9 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .dot.purge { background: var(--purge); }
 .dot.close { background: var(--close); }
 
-.strip { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
+.strip { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
 .slot {
+  min-width: 0;
   border-radius: 6px;
   padding: 7px 2px 6px;
   text-align: center;
@@ -282,7 +283,7 @@ body.is-demo .topbar::after {
   .assumptions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   main { padding: 18px 16px 36px; }
   .topbar { padding: 16px; }
-  .strip { gap: 2px; }
+  .strip { gap: 2px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .slot .pm { display: none; }
 }
 
@@ -293,4 +294,5 @@ body.is-demo .topbar::after {
   .panel { padding: 14px 14px 16px; }
   .table-wrap table { font-size: 12px; }
   tbody td, thead th { padding: 7px 8px; }
+  .slot .hour { font-size: 10px; }
 }

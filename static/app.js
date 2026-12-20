@@ -323,9 +323,9 @@ async function loadCoilCost() {
     force: false,
   };
   const ach = Number(state.assumptions.closed_ach);
-  if (Number.isFinite(ach)) body.closed_ach = ach;
+  if (Number.isFinite(ach) && ach >= 0.05) body.closed_ach = ach;
   const startPm = Number(state.assumptions.initial_pm25);
-  if (Number.isFinite(startPm)) body.initial_pm25 = startPm;
+  if (Number.isFinite(startPm) && startPm >= 0) body.initial_pm25 = startPm;
   if (state.demo) body.demo = state.demo;
 
   try {
@@ -563,6 +563,5 @@ document.addEventListener("DOMContentLoaded", () => {
     loadCoilCost();
   });
 
-  loadCoilCost();
   buildPlan(false);
 });

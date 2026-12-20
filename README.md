@@ -59,6 +59,10 @@ The reason table. Every hour states its driver in plain words.
 
 ![Reason table](docs/screenshots/plan-reasons.png)
 
+The coil smoke trade-off panel. It compares low and high emission cases, shows the overnight bite index, and ranks safer options.
+
+![Coil smoke trade-off](docs/screenshots/coil-panel.png)
+
 Live mode on a clean night, when every hour can be open:
 
 ![Live view](docs/screenshots/plan-live.png)
