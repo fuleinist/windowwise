@@ -70,6 +70,7 @@ input, select {
   font-size: 14px;
   font-family: inherit;
   min-width: 120px;
+  min-height: 44px;
 }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -83,6 +84,7 @@ button {
   font-weight: 650;
   font-family: inherit;
   cursor: pointer;
+  min-height: 44px;
 }
 button:hover { filter: brightness(1.06); }
 button.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
@@ -137,7 +139,7 @@ button:disabled { opacity: 0.55; cursor: progress; }
   padding: 18px 20px 20px;
   margin-bottom: 16px;
 }
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .panel-head h2 { font-size: 16px; }
 .legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
@@ -145,8 +147,9 @@ button:disabled { opacity: 0.55; cursor: progress; }
 .dot.purge { background: var(--purge); }
 .dot.close { background: var(--close); }
 
-.strip { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; }
+.strip { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
 .slot {
+  min-width: 0;
   border-radius: 6px;
   padding: 7px 2px 6px;
   text-align: center;
@@ -168,8 +171,9 @@ button:disabled { opacity: 0.55; cursor: progress; }
 
 .advice { margin: 14px 0 0; color: var(--text); font-size: 15px; }
 
-.chart-wrap { position: relative; width: 100%; height: 240px; }
-.chart-wrap canvas { width: 100% !important; height: 100% !important; }
+.chart-wrap { position: relative; width: 100%; }
+.chart-svg svg { display: block; width: 100%; height: auto; }
+.chart-svg .hint { margin: 0; }
 .hint { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 
 .table-wrap { max-height: 420px; overflow: auto; border-radius: 10px; border: 1px solid var(--line); }
@@ -194,6 +198,38 @@ tbody td.reason { color: var(--muted); }
 .tag.open { background: rgba(53, 214, 164, 0.16); color: var(--open); }
 .tag.purge { background: rgba(242, 177, 52, 0.16); color: var(--purge); }
 .tag.close { background: rgba(74, 97, 109, 0.35); color: #b6c7cf; }
+
+.coil-controls { display: flex; gap: 12px; flex-wrap: wrap; }
+.coil-decision { margin: 0 0 14px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.coil-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.coil-stat {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.coil-stat h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.coil-stat .big { font-size: 22px; }
+.coil-alts-title { font-size: 14px; margin: 16px 0 8px; }
+#coil-panel details { margin-top: 14px; }
+.bite-bar {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(36, 52, 61, 0.9);
+  margin-left: 8px;
+  vertical-align: middle;
+  overflow: hidden;
+}
+.bite-bar i { display: block; height: 100%; background: var(--purge); border-radius: 3px; }
 
 .rooms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .room {
@@ -247,6 +283,16 @@ body.is-demo .topbar::after {
   .assumptions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   main { padding: 18px 16px 36px; }
   .topbar { padding: 16px; }
-  .strip { gap: 2px; }
+  .strip { gap: 2px; grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .slot .pm { display: none; }
+}
+
+@media (max-width: 480px) {
+  .coil-controls { width: 100%; }
+  .coil-controls .field { flex: 1; }
+  .coil-controls select { width: 100%; min-width: 0; }
+  .panel { padding: 14px 14px 16px; }
+  .table-wrap table { font-size: 12px; }
+  tbody td, thead th { padding: 7px 8px; }
+  .slot .hour { font-size: 10px; }
 }

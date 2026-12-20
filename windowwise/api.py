@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__, locations, sources
+from .coilcost import build_coilcost
 from .model import PLAN_HOURS, Assumptions, Room, plan_room, total_cost
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,6 +82,19 @@ class PlanRequest(BaseModel):
     lon: float | None = Field(default=None, ge=-180, le=180)
     rooms: list[RoomIn] | None = None
     assumptions: AssumptionsIn | None = None
+    force: bool = False
+    demo: str | None = None
+
+
+class CoilCostRequest(BaseModel):
+    postcode: str | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+    room: RoomIn | None = None
+    start_hour: int = Field(default=22, ge=0, le=23)
+    burn_hours: int = Field(default=8, ge=4, le=12)
+    closed_ach: float = Field(default=0.3, ge=0.05, le=3.0)
+    initial_pm25: float = Field(default=8.0, ge=0, le=200)
     force: bool = False
     demo: str | None = None
 
@@ -312,6 +326,83 @@ def plan_get(
     place = _resolve(postcode, None, None)
     rooms = [r.to_room() for r in PRESET_HOME] if preset == "home" else [PRESET_HOME[0].to_room()]
     return _build(place, rooms, Assumptions().clamped(), force, demo)
+
+
+def _coil_report(
+    place: locations.Location,
+    room: Room,
+    a: Assumptions,
+    start_hour: int,
+    burn_hours: int,
+    force: bool,
+    demo: str | None,
+) -> dict[str, Any]:
+    if demo:
+        forecast = sources.demo_forecast(place.lat, place.lon, kind=demo)
+        is_demo = True
+    else:
+        try:
+            forecast = sources.fetch(place.lat, place.lon, force=force)
+        except sources.UpstreamError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        is_demo = False
+
+    if not forecast.hours:
+        raise HTTPException(status_code=502, detail="Forecast returned no hours.")
+
+    report = build_coilcost(room, forecast.hours, a=a, start_hour=start_hour, burn_hours=burn_hours)
+    report = {
+        "version": __version__,
+        "location": {
+            "postcode": place.postcode,
+            "suburb": place.suburb,
+            "state": place.state,
+            "label": place.label,
+            "lat": place.lat,
+            "lon": place.lon,
+        },
+        "fetched_at": forecast.fetched_at,
+        "timezone": forecast.timezone,
+        "demo": is_demo,
+        **report,
+    }
+    if is_demo:
+        report["notes"].insert(
+            0, "DEMO DATA. This coil report uses a synthetic smoke episode, not live air quality."
+        )
+    return report
+
+
+@app.post("/api/coilcost")
+def coilcost(request: CoilCostRequest) -> dict[str, Any]:
+    """Coil smoke trade-off for one room and one overnight window."""
+
+    place = _resolve(request.postcode, request.lat, request.lon)
+    room = (request.room or PRESET_HOME[0]).to_room()
+    a = Assumptions(closed_ach=request.closed_ach, initial_pm25=request.initial_pm25).clamped()
+    return _coil_report(
+        place, room, a, request.start_hour, request.burn_hours, request.force, request.demo
+    )
+
+
+@app.get("/api/coilcost")
+def coilcost_get(
+    postcode: str = Query(default="2126"),
+    volume_m3: float = Query(default=40.0, ge=5, le=500),
+    name: str | None = Query(default=None, max_length=40),
+    start_hour: int = Query(default=22, ge=0, le=23),
+    burn_hours: int = Query(default=8, ge=4, le=12),
+    closed_ach: float = Query(default=0.3, ge=0.05, le=3.0),
+    initial_pm25: float = Query(default=8.0, ge=0, le=200),
+    force: bool = False,
+    demo: str | None = Query(default=None),
+) -> dict[str, Any]:
+    """Convenience route so a browser or curl can fetch a coil report with one URL."""
+
+    place = _resolve(postcode, None, None)
+    room = Room(name=(name.strip() if name else "") or "Bedroom", volume_m3=float(volume_m3))
+    a = Assumptions(closed_ach=closed_ach, initial_pm25=initial_pm25).clamped()
+    return _coil_report(place, room, a, start_hour, burn_hours, force, demo)
 
 
 if STATIC_DIR.is_dir():

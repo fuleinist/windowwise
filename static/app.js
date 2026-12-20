@@ -23,11 +23,22 @@ const state = {
   plan: null,
   roomIndex: 0,
   demo: null,
-  charts: { pm: null, co2: null },
+  coil: null,
+  coilStart: 22,
+  coilHours: 8,
 };
 
 const $ = (sel) => document.querySelector(sel);
 const statusEl = () => $("#status");
+
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function setStatus(text, isError = false) {
   const el = statusEl();
@@ -99,6 +110,7 @@ async function buildPlan(force = false) {
     state.plan = data;
     state.roomIndex = Math.min(state.roomIndex, data.rooms.length - 1);
     render(data);
+    loadCoilCost();
     const source = data.demo ? "demo data" : `source fetched ${new Date(data.fetched_at).toLocaleTimeString()}`;
     setStatus(`Plan built for ${data.location.label} (${source}).`);
   } catch (err) {
@@ -165,6 +177,7 @@ function renderRoomSelect(data) {
     renderStrip(data);
     renderCharts(data);
     renderReasons(data);
+    loadCoilCost();
   };
 }
 
@@ -184,115 +197,266 @@ function renderStrip(data) {
   $("#advice").textContent = room.advice;
 }
 
-function renderCharts(data) {
-  const room = data.rooms[state.roomIndex] || data.rooms[0];
-  if (typeof Chart === "undefined") {
-    document.querySelectorAll(".chart-wrap").forEach((el) => {
-      el.innerHTML = '<p class="hint">Chart.js could not load from the CDN. The table below holds the same numbers.</p>';
-    });
+/* Inline SVG line chart. No chart library, no CDN. */
+function svgLineChart(el, opts) {
+  const labels = opts.labels || [];
+  const series = opts.series || [];
+  const n = labels.length;
+  if (!el || n === 0 || series.length === 0) {
+    if (el) el.innerHTML = '<p class="hint">No chart data for this window.</p>';
     return;
   }
 
+  const W = 720;
+  const H = 260;
+  const padL = 58;
+  const padR = 14;
+  const padT = 16;
+  const padB = 44;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  let maxV = 0;
+  for (const s of series) {
+    for (const v of s.values) maxV = Math.max(maxV, Number(v) || 0);
+  }
+  if (opts.target != null) maxV = Math.max(maxV, Number(opts.target));
+  const top = Math.max(5, Math.ceil(maxV / 5) * 5);
+
+  const xAt = (i) => (n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW);
+  const yAt = (v) => padT + plotH - (Math.max(0, Math.min(Number(v) || 0, top)) / top) * plotH;
+
+  const parts = [];
+  for (const frac of [0, 0.5, 1]) {
+    const v = top * frac;
+    const y = yAt(v);
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(36,52,61,0.7)" stroke-width="1"/>`);
+    parts.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#93a7b1" font-size="11">${Math.round(v)}</text>`);
+  }
+  parts.push(`<text x="${padL}" y="${padT - 4}" fill="#93a7b1" font-size="11">${esc(opts.yLabel || "")}</text>`);
+
+  if (opts.bandCount > 1 && n > 1) {
+    const step = plotW / (n - 1);
+    const x0 = Math.max(padL, xAt(0) - step / 2);
+    const x1 = Math.min(W - padR, xAt(opts.bandCount - 1) + step / 2);
+    parts.push(`<rect x="${x0.toFixed(1)}" y="${padT}" width="${(x1 - x0).toFixed(1)}" height="${plotH}" fill="rgba(242,177,52,0.10)"/>`);
+    parts.push(`<text x="${((x0 + x1) / 2).toFixed(1)}" y="${padT + 14}" text-anchor="middle" fill="#f2b134" font-size="11">burning</text>`);
+  }
+
+  if (opts.target != null && Number(opts.target) > 0) {
+    const y = yAt(opts.target);
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#f2b134" stroke-width="1.4" stroke-dasharray="6 4"/>`);
+    if (opts.targetLabel) {
+      parts.push(`<text x="${W - padR}" y="${(y - 6).toFixed(1)}" text-anchor="end" fill="#f2b134" font-size="11">${esc(opts.targetLabel)}</text>`);
+    }
+  }
+
+  for (const s of series) {
+    const pts = s.values.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(" ");
+    parts.push(`<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/>`);
+  }
+
+  const stride = Math.max(1, Math.ceil(n / 6));
+  for (let i = 0; i < n; i += stride) {
+    parts.push(`<text x="${xAt(i).toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" fill="#93a7b1" font-size="11">${esc(labels[i])}</text>`);
+  }
+
+  let lx = padL;
+  const ly = H - 10;
+  for (const s of series) {
+    parts.push(`<line x1="${lx}" y1="${ly - 4}" x2="${lx + 18}" y2="${ly - 4}" stroke="${s.color}" stroke-width="2"${s.dash ? ` stroke-dasharray="${s.dash}"` : ""}/>`);
+    parts.push(`<text x="${lx + 24}" y="${ly}" fill="#93a7b1" font-size="11">${esc(s.name)}</text>`);
+    lx += 24 + s.name.length * 6.4 + 20;
+  }
+
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(opts.ariaLabel || "Line chart")}">${parts.join("")}</svg>`;
+}
+
+function renderCharts(data) {
+  const room = data.rooms[state.roomIndex] || data.rooms[0];
   const labels = room.hours.map((h) => hhmm(h.time));
-  const target = data.assumptions.pm25_target;
-  const grid = { color: "rgba(36,52,61,0.7)" };
-  const ticks = { color: "#93a7b1", font: { size: 11 } };
 
-  const pmConfig = {
-    type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "Indoor PM2.5",
-          data: room.hours.map((h) => h.pm25_indoor),
-          borderColor: "#35d6a4",
-          backgroundColor: "rgba(53,214,164,0.14)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 0,
-          borderWidth: 2,
-        },
-        {
-          label: "Outdoor PM2.5",
-          data: room.hours.map((h) => h.pm25_outdoor),
-          borderColor: "#93a7b1",
-          borderDash: [5, 4],
-          tension: 0.3,
-          pointRadius: 0,
-          borderWidth: 1.5,
-        },
-        {
-          label: "Target",
-          data: room.hours.map(() => target),
-          borderColor: "rgba(239,106,91,0.85)",
-          borderDash: [2, 3],
-          pointRadius: 0,
-          borderWidth: 1.2,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { labels: { color: "#93a7b1", boxWidth: 10, boxHeight: 10, font: { size: 11 } } },
-        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y} µg/m³` } },
-      },
-      scales: {
-        x: { grid, ticks: { ...ticks, maxTicksLimit: 12 } },
-        y: { grid, ticks, beginAtZero: true, title: { display: true, text: "µg/m³", color: "#93a7b1" } },
-      },
-    },
+  svgLineChart($("#pm-chart"), {
+    labels,
+    yLabel: "µg/m³",
+    ariaLabel: "Modelled indoor and outdoor PM2.5 over the plan hours",
+    target: data.assumptions.pm25_target,
+    targetLabel: `Target ${data.assumptions.pm25_target} µg/m³`,
+    series: [
+      { name: "Indoor PM2.5", color: "#35d6a4", values: room.hours.map((h) => h.pm25_indoor) },
+      { name: "Outdoor PM2.5", color: "#93a7b1", dash: "6 4", values: room.hours.map((h) => h.pm25_outdoor) },
+    ],
+  });
+
+  svgLineChart($("#co2-chart"), {
+    labels,
+    yLabel: "ppm",
+    ariaLabel: "Modelled indoor CO2 over the plan hours",
+    target: data.assumptions.co2_target,
+    targetLabel: `Target ${data.assumptions.co2_target} ppm`,
+    series: [
+      { name: "Indoor CO2", color: "#6fd3ff", values: room.hours.map((h) => h.co2_indoor) },
+    ],
+  });
+}
+
+function bitePillClass(band) {
+  if (band === "Low") return "good";
+  if (band === "Moderate") return "mid";
+  return "bad";
+}
+
+function protectionPillClass(protection) {
+  if (protection === "High") return "good";
+  if (protection === "Medium") return "mid";
+  return "bad";
+}
+
+async function loadCoilCost() {
+  const rooms = collectRooms();
+  const room = rooms[state.roomIndex] || rooms[0] || { name: "Bedroom", volume_m3: 40 };
+  const body = {
+    postcode: $("#postcode").value.trim() || "2126",
+    room: { name: room.name || "Bedroom", volume_m3: Number(room.volume_m3) || 40 },
+    start_hour: state.coilStart,
+    burn_hours: state.coilHours,
+    force: false,
   };
+  const ach = Number(state.assumptions.closed_ach);
+  if (Number.isFinite(ach) && ach >= 0.05) body.closed_ach = ach;
+  const startPm = Number(state.assumptions.initial_pm25);
+  if (Number.isFinite(startPm) && startPm >= 0) body.initial_pm25 = startPm;
+  if (state.demo) body.demo = state.demo;
 
-  const co2Config = {
-    type: "line",
-    data: {
-      labels,
-      datasets: [
-        {
-          label: "Indoor CO2",
-          data: room.hours.map((h) => h.co2_indoor),
-          borderColor: "#6fd3ff",
-          backgroundColor: "rgba(111,211,255,0.12)",
-          fill: true,
-          tension: 0.3,
-          pointRadius: 0,
-          borderWidth: 2,
-        },
-        {
-          label: "Target",
-          data: room.hours.map(() => data.assumptions.co2_target),
-          borderColor: "rgba(239,106,91,0.85)",
-          borderDash: [2, 3],
-          pointRadius: 0,
-          borderWidth: 1.2,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { labels: { color: "#93a7b1", boxWidth: 10, boxHeight: 10, font: { size: 11 } } },
-        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y} ppm` } },
-      },
-      scales: {
-        x: { grid, ticks: { ...ticks, maxTicksLimit: 12 } },
-        y: { grid, ticks, title: { display: true, text: "ppm", color: "#93a7b1" } },
-      },
-    },
-  };
+  try {
+    const res = await fetch("/api/coilcost", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    state.coil = data;
+    renderCoil(data);
+  } catch (err) {
+    if (!state.coil) {
+      $("#coil-decision").textContent = "Coil cost is unavailable right now.";
+      $("#coil-stats").innerHTML = "";
+      $("#coil-chart").innerHTML = "";
+      $("#coil-table tbody").innerHTML = "";
+      $("#coil-alternatives").innerHTML = "";
+      $("#coil-note").innerHTML = `<ul><li>${esc(err.message)}</li></ul>`;
+    }
+  }
+}
 
-  if (state.charts.pm) state.charts.pm.destroy();
-  if (state.charts.co2) state.charts.co2.destroy();
-  state.charts.pm = new Chart($("#pm-chart"), pmConfig);
-  state.charts.co2 = new Chart($("#co2-chart"), co2Config);
+function renderCoil(data) {
+  $("#coil-decision").textContent = data.decision || "";
+
+  const low = data.cases.low;
+  const high = data.cases.high;
+  const emission = data.emission;
+  const bite = data.bite_index;
+  const stats = [
+    {
+      label: "Peak, low emission case",
+      value: `${Math.round(low.peak_pm25).toLocaleString()} µg/m³`,
+      sub: `${emission.low_mg_h} mg/h`,
+    },
+    {
+      label: "Peak, high emission case",
+      value: `${Math.round(high.peak_pm25).toLocaleString()} µg/m³`,
+      sub: `${emission.high_mg_h} mg/h`,
+    },
+    {
+      label: "Hours over WHO 15 µg/m³",
+      value: String(high.hours_over_who),
+      sub: "high case, burn plus decay",
+    },
+    {
+      label: "One coil equals",
+      value: `${emission.cigarettes_low}–${emission.cigarettes_high} cigarettes`,
+      sub: `${Math.round(emission.total_low_mg)}–${Math.round(emission.total_high_mg)} mg burned indoors`,
+    },
+    {
+      label: "Bite index tonight",
+      value: `${Math.round(bite.mean)} mean · ${Math.round(bite.max)} max`,
+      sub: "0–100 scale, higher is worse",
+    },
+  ];
+  $("#coil-stats").innerHTML = stats
+    .map(
+      (stat) => `<article class="coil-stat">
+        <h3>${esc(stat.label)}</h3>
+        <div class="big">${esc(stat.value)}</div>
+        <div class="sub">${esc(stat.sub)}</div>
+      </article>`
+    )
+    .join("");
+
+  const burnPoints = high.curve.filter((point) => point.burning).length;
+  svgLineChart($("#coil-chart"), {
+    labels: high.curve.map((point) => hhmm(point.time)),
+    yLabel: "µg/m³",
+    ariaLabel: "Modelled indoor PM2.5 with a mosquito coil burning, low and high emission cases",
+    target: emission.who_24h_target,
+    targetLabel: `WHO 24 h guideline ${emission.who_24h_target} µg/m³`,
+    bandCount: burnPoints,
+    series: [
+      { name: "Low case", color: "#6fd3ff", values: low.curve.map((point) => point.pm25) },
+      { name: "High case", color: "#ef6a5b", values: high.curve.map((point) => point.pm25) },
+    ],
+  });
+
+  const biteByTime = new Map((bite.hourly || []).map((row) => [row.time, row]));
+  $("#coil-table tbody").innerHTML = high.curve
+    .map((point, index) => {
+      const lowPoint = low.curve[index];
+      const row = biteByTime.get(point.time);
+      const biteCell = row
+        ? `${row.index} <span class="pill ${bitePillClass(row.band)}">${esc(row.band)}</span><span class="bite-bar"><i style="width:${row.index}%"></i></span>`
+        : "—";
+      return `<tr>
+        <td>${hhmm(point.time)}</td>
+        <td>${point.burning ? "Yes" : "No"}</td>
+        <td>${lowPoint ? lowPoint.pm25.toFixed(1) : "—"} µg/m³</td>
+        <td>${point.pm25.toFixed(1)} µg/m³</td>
+        <td>${biteCell}</td>
+      </tr>`;
+    })
+    .join("");
+
+  $("#coil-alternatives").innerHTML = `<table>
+    <thead>
+      <tr><th>Rank</th><th>Option</th><th>Bite protection</th><th>Added indoor PM2.5 peak</th><th>Note</th></tr>
+    </thead>
+    <tbody>
+      ${(data.alternatives || [])
+        .map((option) => {
+          const added =
+            option.added_peak_pm25 > 0
+              ? `+${Math.round(option.added_peak_pm25_low ?? option.added_peak_pm25)} to +${Math.round(option.added_peak_pm25)} µg/m³`
+              : "0 µg/m³";
+          return `<tr>
+            <td>${option.rank}</td>
+            <td>${esc(option.name)}</td>
+            <td><span class="pill ${protectionPillClass(option.protection)}">${esc(option.protection)}</span></td>
+            <td>${added}</td>
+            <td class="reason">${esc(option.note)}</td>
+          </tr>`;
+        })
+        .join("")}
+    </tbody>
+  </table>`;
+
+  const notes = (data.notes || []).map((note) => `<li>${esc(note)}</li>`).join("");
+  const sources = (data.sources || [])
+    .map((source) => `<li><a href="${esc(source.url)}" rel="noopener">${esc(source.name)}</a> — ${esc(source.use)}</li>`)
+    .join("");
+  const fetched = data.demo
+    ? "Demo data. This report uses a synthetic smoke episode, not live air quality."
+    : `Forecast fetched ${new Date(data.fetched_at).toLocaleString()}`;
+  $("#coil-note").innerHTML = `<ul>${notes}${sources}<li>${esc(fetched)}</li></ul>`;
 }
 
 function renderReasons(data) {
@@ -376,7 +540,6 @@ function renderNotes(data) {
 document.addEventListener("DOMContentLoaded", () => {
   loadLocations();
   renderRooms();
-  if (window.Chart) Chart.defaults.color = "#93a7b1";
 
   $("#plan-btn").addEventListener("click", () => buildPlan(false));
   $("#refresh-btn").addEventListener("click", () => buildPlan(true));
@@ -390,6 +553,14 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#demo-btn").addEventListener("click", () => {
     state.demo = state.demo ? null : "smoke";
     buildPlan(false);
+  });
+  $("#coil-start").addEventListener("change", (event) => {
+    state.coilStart = Number(event.target.value) || 22;
+    loadCoilCost();
+  });
+  $("#coil-hours").addEventListener("change", (event) => {
+    state.coilHours = Number(event.target.value) || 8;
+    loadCoilCost();
   });
 
   buildPlan(false);

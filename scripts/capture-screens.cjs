@@ -10,6 +10,7 @@
  *
  * The script drives the smoke demo. That view is the point of the tool:
  * a dirty afternoon, a clean night, and a plan that changes between them.
+ * It also captures the coil smoke trade-off panel in the same demo view.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -61,6 +62,10 @@ function watch(page) {
     () => document.body.classList.contains("is-demo") && document.querySelectorAll("#strip .slot").length === 24,
     { timeout: 20000 }
   );
+  await page.waitForFunction(
+    () => (document.querySelector("#coil-decision")?.textContent ?? "").trim().length > 0,
+    { timeout: 20000 }
+  );
   await page.waitForTimeout(600);
 
   const demo = await page.evaluate(() => {
@@ -79,6 +84,7 @@ function watch(page) {
   await page.screenshot({ path: path.join(outDir, "plan-desktop.png"), fullPage: true });
   await page.locator("#strip-panel").screenshot({ path: path.join(outDir, "plan-strip.png") });
   await page.locator("#reasons").screenshot({ path: path.join(outDir, "plan-reasons.png") });
+  await page.locator("#coil-panel").screenshot({ path: path.join(outDir, "coil-panel.png") });
 
   await context.close();
   await browser.close();

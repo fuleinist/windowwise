@@ -1,0 +1,107 @@
+{
+  "url": "http://127.0.0.1:8060",
+  "tier": "B",
+  "title": "windowwise — open or close, hour by hour",
+  "repo": "G:\\dev\\projects\\windowwise",
+  "gitSha": "ead356271c66112a028af7f2fa8f1130e54f113b",
+  "capturedAt": "2026-12-20T19:34:56.912Z",
+  "viewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "tool": "playwright",
+  "httpStatus": 200,
+  "screenshots": [
+    {
+      "file": "docs/screenshots/hero-desktop.png",
+      "bytes": 313975
+    },
+    {
+      "file": "docs/screenshots/hero-mobile.png",
+      "bytes": 232123
+    }
+  ],
+  "results": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "overflow": false,
+    "mobile": {
+      "available": true,
+      "status": 200,
+      "overflow": false,
+      "kb": 227
+    },
+    "focus": {
+      "sampled": 6,
+      "withFocusStyle": 6,
+      "samples": [
+        {
+          "tag": "A",
+          "text": "GitHub",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "text": "",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Build plan",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Refresh data",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Smoke demo",
+          "outlineStyle": "auto",
+          "outlineWidth": "1px",
+          "boxShadow": "none"
+        },
+        {
+          "tag": "SELECT",
+          "text": "18:00\n            19:00\n            20:0",
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "boxShadow": "none"
+        }
+      ]
+    },
+    "reducedMotion": {
+      "available": true,
+      "matches": true,
+      "infinite": 0
+    },
+    "scene": {
+      "canvasCount": 0,
+      "fallbackExists": false,
+      "fallbackVisible": false,
+      "stats": null
+    },
+    "bundleKb": {
+      "uncompressed": {
+        "js": 20,
+        "css": 9,
+        "total": 29
+      },
+      "gzip": {
+        "jsKb": 6,
+        "cssKb": 3,
+        "totalKb": 9
+      }
+    }
+  }
+}
